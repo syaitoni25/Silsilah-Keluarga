@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SILSILAH "ROESTAMAR & NASRI FATEMAH"</title>
+
+    <!-- Treant -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/treant-js@1.0/Treant.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.3.0/raphael.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/treant-js@1.0/Treant.min.js"></script>
+
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #f5f7fb;
+            margin: 0;
+        }
+
+        h2 {
+            text-align: center;
+            padding: 15px;
+            margin: 0;
+            background: #4e73df;
+            color: white;
+        }
+
+        #tree {
+            width: 100%;
+            height: 80vh;
+            overflow: auto;
+        }
+
+        /* NODE STYLE */
+        .node {
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            text-align: center;
+            min-width: 120px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            transition: 0.3s;
+            font-weight: bold;
+        }
+
+        .node:hover {
+            transform: scale(1.1);
+        }
+        .anak { 
+            background: #4e73df; 
+            color: white;
+        }
+
+        .cucu { 
+            background: #1cc88a; 
+            color: white;
+        }
+
+        .cicit { 
+            background: #f6c23e; 
+            color: black;   /* 🔥 ini fix utama */
+        } 
+
+        .pasangan { 
+            background: #e74a3b; 
+            color: white;
+        }
+        /* GENERASI WARNA */
+        .anak { background: #4e73df; }
+        .cucu { background: #1cc88a; }
+        .cicit { background: #f6c23e; }
+        .pasangan { background: #e74a3b; }
+
+        /* FORM */
+        form {
+            text-align: center;
+            padding: 10px;
+        }
+
+        input, select {
+            padding: 6px;
+            margin: 5px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 6px 12px;
+            background: #4e73df;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #2e59d9;
+        }
+
+        /* MODAL */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+        }
+
+        #modal-content {
+            background: white;
+            width: 320px;
+            margin: 100px auto;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .highlight {
+            border: 3px solid red !important;
+            transform: scale(1.15);
+        }
+
+    </style>
+</head>
+
+<body>
+
+<h2>SILSILAH "ROESTAMAR & NASRI FATEMAH"</h2>
+
+<!-- IMPORT -->
+<form id="uploadForm" enctype="multipart/form-data">
+    <input type="file" name="file" required>
+    <button>Import Excel</button>
+</form>
+
+<!-- TAMBAH -->
+<form id="form">
+    <input name="nama" placeholder="Nama" required>
+
+    <select name="generasi">
+        <option value="anak">Anak</option>
+        <option value="cucu">Cucu</option>
+        <option value="cicit">Cicit</option>
+        <option value="pasangan">Pasangan</option>
+    </select>
+
+    <select name="parent_id" id="parentSelect"></select>
+
+    <button>Tambah</button>
+</form>
+<div style="text-align:center; margin:10px;">
+    <input id="searchInput" placeholder="Cari nama..."
+           style="padding:8px; width:250px; border-radius:6px; border:1px solid #ccc;">
+    <button onclick="searchNode()">Cari</button>
+</div>
+<div id="tree"></div>
+
+<!-- MODAL -->
+<div id="modal">
+    <div id="modal-content">
+        <h3 id="nama"></h3>
+
+        <p><b>Nama Panggilan:</b> <span id="panggilan"></span></p>
+        <p><b>Tanggal Lahir:</b> <span id="lahir"></span></p>
+        <p><b>Generasi:</b> <span id="generasi"></span></p>
+        <p><b>Keterangan:</b> <span id="keterangan"></span></p>
+    </div>
+</div>
+
+<script>
+function searchNode(){
+    let keyword = document.getElementById("searchInput").value.toLowerCase()
+
+    document.querySelectorAll('.node').forEach(el=>{
+        el.classList.remove("highlight")
+
+        if(el.innerText.toLowerCase().includes(keyword)){
+            el.classList.add("highlight")
+
+            // scroll ke node
+            el.scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            })
+        }
+    })
+}
+// DROPDOWN
+fetch('/list')
+.then(res=>res.json())
+.then(data=>{
+    let s=document.getElementById("parentSelect")
+    data.forEach(i=>{
+        let o=document.createElement("option")
+        o.value=i.id
+        o.text=i.nama
+        s.appendChild(o)
+    })
+})
+
+// TREE
+fetch('/tree')
+.then(res=>res.json())
+.then(data=>{
+
+    function getClass(generasi){
+    if(generasi === "anak") return "anak"
+    if(generasi === "cucu") return "cucu"
+    if(generasi === "cicit") return "cicit"
+    if(generasi === "pasangan") return "pasangan"
+    return "anak"
+}
+
+    function convert(n){
+    return {
+        innerHTML: `<div class="node ${getClass(n.generasi)}">${n.name}</div>`,
+        HTMLid:"node-"+(n.id||"root"),
+        collapsed: false, // 🔥 bisa diubah nanti
+        children:n.children? n.children.map(convert):[]
+    }
+    
+}
+
+    new Treant({
+        chart:{
+            container:"#tree",
+            rootOrientation:"NORTH"
+        },
+        nodeStructure: convert(data)
+    })
+
+    setTimeout(()=>{
+        document.querySelectorAll('[id^="node-"]').forEach(el=>{
+            el.onclick=()=>{
+                let id=el.id.replace('node-','')
+                if(id==="root") return
+
+                fetch('/detail/'+id)
+                .then(r=>r.json())
+                .then(d=>{
+    document.getElementById("nama").innerText = d.nama
+
+    document.getElementById("panggilan").innerText =
+        (d.nama_panggilan && d.nama_panggilan !== "nan") ? d.nama_panggilan : "-"
+
+    document.getElementById("lahir").innerText =
+        (d.tanggal_lahir && d.tanggal_lahir !== "nan") ? d.tanggal_lahir : "-"
+
+    document.getElementById("generasi").innerText = d.generasi
+
+    document.getElementById("keterangan").innerText =
+        (d.keterangan && d.keterangan !== "nan") ? d.keterangan : "-"
+
+    document.getElementById("modal").style.display = "block"
+})
+            }
+        })
+    },1000)
+})
+
+// IMPORT
+document.getElementById("uploadForm").onsubmit=e=>{
+    e.preventDefault()
+    fetch('/import',{method:'POST',body:new FormData(e.target)})
+    .then(()=>location.reload())
+}
+
+// TAMBAH
+document.getElementById("form").onsubmit=e=>{
+    e.preventDefault()
+    fetch('/tambah',{method:'POST',body:new FormData(e.target)})
+    .then(()=>location.reload())
+}
+
+// CLOSE MODAL
+window.onclick=e=>{
+    if(e.target.id==="modal") e.target.style.display="none"
+}
+</script>
+
+
+</body>
+</html>
